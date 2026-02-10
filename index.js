@@ -4,7 +4,7 @@ const app = express()
 
 const {initializeDatabase} = require("./db/db.connect")
 
-const Hotel = require("./models/hotel.models")
+const Event = require("./models/event.models")
 
 app.use(express.json())
 
@@ -20,35 +20,35 @@ const corsOptions = {
 app.use(cors(corsOptions));
 
 
-async function createHotel(newHotel){
+async function createEvent(newEvent){
     try{
-        const hotel = new Hotel(newHotel)
-        const saveHotel = await hotel.save()
-        return saveHotel
+        const event = new Event(newEvent)
+        const saveEvent = await event.save()
+        return saveEvent
     } catch(error){
         throw error 
     }
     
 }
 
-app.post("/hotels",async(req,res)=>{
+app.post("/events",async(req,res)=>{
     try{
-        const savedHotel = await createHotel(req.body)
-        res.status(201).json({message: "Hotel added successfully." , hotel: savedHotel})
+        const savedEvent = await createEvent(req.body)
+        res.status(201).json({message: "Event added successfully." , event: savedEvent})
     } catch(error){
-        res.status(500).json({error: "Failed to add hotel"})
+        res.status(500).json({error: "Failed to add event"})
     }
 })
 
 
 
-//Q1  to read all hotels from the Database
+//Q1  to read all events from the Database
 
-async function readAllHotels(){
+async function readAllEvents(){
     try{
-  const allHotels = await Hotel.find()
+  const allEvents = await Event.find()
 
-  return allHotels
+  return allEvents
     } catch(error){
 
         console.log(error)
@@ -56,26 +56,58 @@ async function readAllHotels(){
     }
 }
 
-app.get("/hotels",async(req,res) => {
+/* app.get("/events",async(req,res) => {
     try{
-        const hotels = await readAllHotels()
-        if(hotels.length != 0){
-            res.json(hotels)
+        const events = await readAllEvents()
+        if(events.length != 0){
+            res.json(events)
         } else {
-            res.status(404).json({ error: "No hotels found."})
+            res.status(404).json({ error: "No events found."})
         }
     }catch(error){
-res.status(500).json({error: "Failed to fetch hotels"})
+res.status(500).json({error: "Failed to fetch events"})
     }
-})
+}) */
 
-//Q2 to read a hotel by its name from the Database
-async function readHotelByName(hotelName){
+
+app.get("/events", async (req, res) => {
+  try {
+    const { type, search } = req.query;
+
+    let filter = {};
+
+    // TYPE FILTER (Online / Offline / Both)
+    if (type && type !== "Both") {
+      filter.type = type;
+    }
+
+    // SEARCH FILTER (search by title OR tags)
+    if (search && search.trim() !== "") {
+      const regex = new RegExp(search, "i"); // case-insensitive
+
+      filter.$or = [
+        { title: { $regex: regex } },
+        { tags: { $regex: regex } } // Ensure tags field exists in schema
+      ];
+    }
+
+    const events = await Event.find(filter);
+
+    res.json(events);
+  } catch (error) {
+    console.log(error);
+    res.status(500).json({ error: "Failed to fetch events" });
+  }
+});
+
+
+//Search box to read a event by its title from the Database
+async function readEventByTitle(eventTitle){
 
     try{
 
-        const hotel = await Hotel.findOne({name:hotelName})
-        return hotel
+        const event = await Event.findOne({title:eventTitle})
+        return event
 
     } catch(error){
         
@@ -85,65 +117,31 @@ async function readHotelByName(hotelName){
 
 }
 
-app.get("/hotels/:hotelName", async (req,res) => {
+app.get("/events/:eventTitle", async (req,res) => {
     try{
 
-        const hotel = await readHotelByName(req.params.hotelName)
-        if(hotel){
-            res.json(hotel)
+        const event = await readEventByTitle(req.params.eventTitle)
+        if(event){
+            res.json(event)
         } else {
-            res.status(404).json({error: "Hotel not found"})
+            res.status(404).json({error: "Event not found"})
         }
 
     } catch(error){
-        res.status(500).json({error: "Failed to fetch hotel."})
+        res.status(500).json({error: "Failed to fetch event."})
     }
 } )
 
 
-//Q3 to read a hotel by phone number from the Database
 
-async function readHotelByPhoneNumber(hotelPhoneNumber){
+//Dropdown to read all events by type from the Database
 
-    try{
-
-        const hotel = await Hotel.findOne({phoneNumber:hotelPhoneNumber})
-        return hotel
-
-    } catch(error){
-
-        
-
-        throw error
-
-    }
-
-}
-
-app.get("/hotels/directory/:phoneNumber", async (req,res) => {
-    try{
-
-        const hotel = await readHotelByPhoneNumber(req.params.phoneNumber)
-        if(hotel){
-            res.json(hotel)
-        } else {
-            res.status(404).json({error: "Hotel not found"})
-        }
-
-    } catch(error){
-        res.status(500).json({error: "Failed to fetch hotel."})
-    }
-} )
-
-
-//Q4 to read all hotels by rating from the Database
-
-async function readHotelByRating(hotelRating){
+async function readEventByType(eventType){
 
     try{
 
-        const hotels = await Hotel.find({rating:hotelRating})
-        return hotels
+        const events = await Event.find({type:eventType})
+        return events
 
     } catch(error){
 
@@ -156,103 +154,104 @@ async function readHotelByRating(hotelRating){
 }
 
 
-app.get("/hotels/rating/:hotelRating", async (req,res) => {
+app.get("/events/type/:eventType", async (req,res) => {
     try{
 
-        const hotels = await readHotelByRating(req.params.hotelRating)
-        if(hotels){
-            res.json(hotels)
+        const events = await readEventByType(req.params.eventType)
+        if(events){
+            res.json(events)
         } else {
-            res.status(404).json({error: "Hotel not found"})
+            res.status(404).json({error: "Event not found"})
         }
 
     } catch(error){
-        res.status(500).json({error: "Failed to fetch hotel."})
+        res.status(500).json({error: "Failed to fetch event."})
     }
 } )
 
 
-//Q5 to read all hotels by category from the Database
-async function readHotelsByCategory(hotelCategory){
+//Search box to read a event by its tags from the Database
+async function readEventByTag(eventTag){
 
     try{
 
-        const hotels = await Hotel.find({category:hotelCategory})
-        return hotels
+        const event = await Event.find({tags:eventTag})
+        return event
 
     } catch(error){
-
         
-
         throw error
 
     }
 
 }
 
-app.get("/hotels/category/:hotelCategory", async (req,res) => {
+app.get("/events/tags/:eventTag", async (req,res) => {
     try{
 
-        const hotels = await readHotelsByCategory(req.params.hotelCategory)
-        if(hotels){
-            res.json(hotels)
+        const event = await readEventByTag(req.params.eventTag)
+        if(event){
+            res.json(event)
         } else {
-            res.status(404).json({error: "Hotel not found"})
+            res.status(404).json({error: "Event not found"})
         }
 
     } catch(error){
-        res.status(500).json({error: "Failed to fetch hotel."})
+        res.status(500).json({error: "Failed to fetch event."})
     }
 } )
 
-//to delete a hotel data by their ID in the Database
 
-async function deleteHotel(hotelId){
+
+
+//to delete a event data by their ID in the Database
+
+async function deleteEvent(eventId){
     try{
 
-        const deletedHotel = await Hotel.findByIdAndDelete(hotelId)
-        return deletedHotel
+        const deletedEvent = await Event.findByIdAndDelete(eventId)
+        return deletedEvent
 
     } catch (error){
         console.log(error)
     }
 }
 
-app.delete("/hotels/:hotelId" , async(req,res) => {
+app.delete("/events/:eventId" , async(req,res) => {
     try{ 
 
-        const deletedHotel = await deleteHotel(req.params.hotelId)
-        if(deletedHotel){
-            res.status(200).json({message: "Hotel deleted successfully."})
+        const deletedEvent = await deleteEvent(req.params.eventId)
+        if(deletedEvent){
+            res.status(200).json({message: "Event deleted successfully."})
         }       
 
     } catch(error){
-        res.status(500).json({error: "Failed to delete hotel."})
+        res.status(500).json({error: "Failed to delete event."})
     }
 } )
 
 
-// to update a hotel data by their ID in the Database
+// to update a event data by their ID in the Database
 
-async function updateHotel(hotelId, dataToUpdate) {
+async function updateEvent(eventId, dataToUpdate) {
     try{
-        const updatedHotel = await Hotel.findByIdAndUpdate(hotelId,dataToUpdate,{new:true,})
-        return updatedHotel
+        const updatedEvent = await Event.findByIdAndUpdate(eventId,dataToUpdate,{new:true,})
+        return updatedEvent
     } catch(error){
-        console.log("Error in updating Hotel rating" , error)
+        console.log("Error in updating Event " , error)
     }
 }
 
-app.post("/hotels/:hotelId" , async(req,res)=>{
+app.post("/events/:eventId" , async(req,res)=>{
     try{
-        const updatedHotel = await updateHotel(req.params.hotelId, req.body)
-        if(updatedHotel){
-            res.status(200).json({message: "Hotel updated successully.", updatedHotel:updatedHotel})
+        const updatedEvent = await updateEvent(req.params.eventId, req.body)
+        if(updatedEvent){
+            res.status(200).json({message: "Event updated successully.", updatedEvent:updatedEvent})
         } else {
-            res.status(404).json({error: "Hotel not found"})
+            res.status(404).json({error: "Event not found"})
         }
     } catch(error){
-        res.status(500).json({error: "failed to update hotel."})
+        res.status(500).json({error: "failed to update event."})
     }
 })
 
